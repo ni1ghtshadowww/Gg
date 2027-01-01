@@ -29,6 +29,65 @@ app.use('/api/', rateLimit({
   message: { success: false, message: 'Juda ko‘p so‘rov yuborildi. Keyinroq urinib ko‘ring.' },
 }));
 
+app.post('/api/ai/gemini', async (req, res) => {
+  try {
+    const message = req.body?.message;
+
+    if (typeof message !== 'string' || !message.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Savol matnini yuboring.'
+      });
+    }
+
+    if (!process.env.GEMINI_API_KEY) {
+      return res.status(500).json({
+        success: false,
+        message: 'Gemini API kaliti sozlanmagan.'
+      });
+    }
+
+    const response = await fetch(
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' +
+      encodeURIComponent(process.env.GEMINI_API_KEY),
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [{ text: message.trim().slice(0, 5000) }]
+          }]
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      console.error('Gemini xatosi:', data);
+      return res.status(502).json({
+        success: false,
+        message: 'Gemini javob bera olmadi.'
+      });
+    }
+
+    const answer =
+      data.candidates?.[0]?.content?.parts
+        ?.map(part => part.text || '')
+        .join('') || '';
+
+    return res.json({ success: true, answer });
+
+  } catch (error) {
+    console.error('Gemini server xatosi:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Serverda xatolik yuz berdi.'
+    });
+  }
+});
+
+
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'OK', uptime: process.uptime(), timestamp: new Date().toISOString() });
 });
