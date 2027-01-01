@@ -123,3 +123,22 @@ $('quizSubmit').addEventListener('click', async () => {
 
 // Viktorina savolini yuklash
 loadQuiz();
+
+async function askGemini(message) {
+  const response = await fetch('/api/ai/gemini', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ message })
+  });
+
+  const data = await response.json();
+
+  if (!response.ok || !data.success) {
+    throw new Error(data.message || 'Gemini xatosi');
+  }
+
+  return data.answer;
+}
+
