@@ -142,3 +142,30 @@ async function askGemini(message) {
   return data.answer;
 }
 
+
+document.getElementById('ai-send')?.addEventListener('click', async () => {
+  const question = document.getElementById('ai-question');
+  const answer = document.getElementById('ai-answer');
+  const button = document.getElementById('ai-send');
+
+  const message = question.value.trim();
+
+  if (!message) {
+    answer.textContent = 'Avval savolingizni yozing.';
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = 'Gemini o‘ylayapti...';
+  answer.textContent = 'Javob tayyorlanmoqda...';
+
+  try {
+    answer.textContent = await askGemini(message);
+  } catch (error) {
+    answer.textContent = 'Xatolik: ' + error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Gemini’dan so‘rash';
+  }
+});
+
