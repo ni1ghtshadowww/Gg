@@ -1,1 +1,10 @@
 
+{
+  "appId": "uz.astraui.expert",
+  "appName": "AstraUI AI Expert",
+  "webDir": "public",
+  "server": {
+    "url": "https://gg-5p6q.onrender.com",
+    "cleartext": false
+  }
+}
