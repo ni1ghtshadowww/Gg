@@ -1,171 +1,104 @@
 const $ = (id) => document.getElementById(id);
 
-const body = document.body;
+const experts = [
+  "htmlStatus",
+  "cssStatus",
+  "jsStatus",
+  "fullStatus",
+  "securityStatus"
+];
 
-$('year').textContent = new Date().getFullYear();
+let generatedHTML = "";
 
-// Dark / Light rejim
-$('themeToggle').addEventListener('click', () => {
-  const light = body.dataset.theme === 'dark';
+function setStatus(id, value) {
+  $(id).textContent = value;
+}
 
-  body.dataset.theme = light ? 'light' : 'dark';
+function extractHTML(answer) {
+  const match = answer.match(/```(?:html)?\s*([\s\S]*?)```/i);
+  return (match ? match[1] : answer).trim();
+}
 
-  $('themeToggle').textContent =
-    light ? 'Qorong‘i rejim' : 'Yorug‘ rejim';
-});
+$("ai-send").addEventListener("click", async () => {
+  const question = $("ai-question").value.trim();
 
-// Xush kelibsiz tugmasi
-$('welcomeBtn').addEventListener('click', () => {
-  alert(
-    'AstraUI olamiga xush kelibsiz! Sayohat muvaffaqiyatli boshlandi.'
-  );
-});
+  if (!question) {
+    setStatus("taskStatus", "Avval topshiriq yozing.");
+    return;
+  }
 
-// Logotip bosilganda yuqoriga qaytish
-$('logo').addEventListener('click', () => {
-  window.scrollTo({
-    top: 0,
-    behavior: 'smooth'
-  });
-});
+  $("ai-send").disabled = true;
+  $("completed").classList.add("hidden");
+  setStatus("taskStatus", "Ekspertlar ishlamoqda...");
 
-// Hisoblagich
-let count = 0;
+  experts.forEach(id => setStatus(id, "⏳ Ishlamoqda"));
 
-$('increaseBtn').addEventListener('click', () => {
-  $('counterValue').textContent = ++count;
-});
+  const prompt = `
+Sen AI Expert Team tarkibidagi besh mutaxassis vazifasini bajar:
+HTML, CSS, JavaScript, Full-Stack va Cybersecurity.
 
-$('decreaseBtn').addEventListener('click', () => {
-  $('counterValue').textContent = --count;
-});
+Foydalanuvchi topshirig‘i:
+${question}
 
-// Viktorina
-let selectedOptionIndex = null;
+Vazifa:
+To‘liq ishlaydigan, zamonaviy va mobil qurilmalarga mos sayt yarat.
+HTML, CSS va JavaScript kodlarini bitta to‘liq HTML hujjatiga birlashtir.
+CSS va JavaScript ichki style va script teglarida bo‘lsin.
+Tashqi kutubxonalarga bog‘lanma.
+Natijada faqat to‘liq HTML kodini qaytar.
+Markdown izohi va kod bloklari ishlatma.
+`;
 
-async function loadQuiz() {
   try {
-    const response = await fetch('/api/quiz');
+    const response = await fetch("/api/ai/gemini", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: prompt })
+    });
 
-    if (!response.ok) {
-      throw new Error('Savolni yuklab bo‘lmadi');
+    const data = await response.json();
+
+    if (!response.ok || !data.success || !data.answer) {
+      throw new Error(data.message || "AI javob bermadi.");
     }
 
-    const result = await response.json();
+    generatedHTML = extractHTML(data.answer);
 
-    $('quizQuestion').textContent = result.data.question;
+    if (!/<html[\s>]/i.test(generatedHTML) &&
+        !/<body[\s>]/i.test(generatedHTML)) {
+      throw new Error("AI to‘liq HTML sayt kodini qaytarmadi. Qayta urinib ko‘ring.");
+    }
 
-    $('quizOptions').replaceChildren();
+    experts.forEach(id => setStatus(id, "✅ Bajarildi"));
 
-    result.data.options.forEach((option, index) => {
-      const el = document.createElement('button');
+    $("answer").textContent =
+      "Sayt kodi yaratildi. Natijani ko‘rish tugmasini bosing.";
 
-      el.type = 'button';
-      el.className = 'quiz-option';
-      el.textContent = option;
-
-      el.addEventListener('click', () => {
-        document.querySelectorAll('.quiz-option')
-          .forEach(item => item.classList.remove('selected'));
-
-        el.classList.add('selected');
-
-        selectedOptionIndex = index;
-
-        $('quizFeedback').textContent = '';
-      });
-
-      $('quizOptions').appendChild(el);
-    });
+    $("completed").classList.remove("hidden");
+    setStatus("taskStatus", "✅ Loyiha tayyor!");
 
   } catch (error) {
-    $('quizQuestion').textContent =
-      'Viktorina hozircha yuklanmadi. Sahifani yangilang.';
-  }
-}
-
-// Javobni tekshirish
-$('quizSubmit').addEventListener('click', async () => {
-
-  if (selectedOptionIndex === null) {
-    $('quizFeedback').textContent = 'Avval javobni tanlang.';
-    return;
-  }
-
-  $('quizSubmit').disabled = true;
-
-  try {
-    const response = await fetch('/api/quiz/verify', {
-      method: 'POST',
-
-      headers: {
-        'Content-Type': 'application/json'
-      },
-
-      body: JSON.stringify({
-        selectedIndex: selectedOptionIndex
-      })
-    });
-
-    const result = await response.json();
-
-    $('quizFeedback').textContent =
-      result.message || 'Javob tekshirilmadi.';
-
-  } catch (error) {
-    $('quizFeedback').textContent =
-      'Server bilan aloqa yo‘q. Keyinroq urinib ko‘ring.';
-
+    experts.forEach(id => setStatus(id, "⚠️ Tekshirish kerak"));
+    setStatus("taskStatus", "Xatolik: " + error.message);
   } finally {
-    $('quizSubmit').disabled = false;
+    $("ai-send").disabled = false;
   }
 });
 
-// Viktorina savolini yuklash
-loadQuiz();
+$("showResult").addEventListener("click", () => {
+  if (!generatedHTML) return;
 
-async function askGemini(message) {
-  const response = await fetch('/api/ai/gemini', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({ message })
-  });
+  $("homePage").style.display = "none";
+  $("resultPage").style.display = "block";
 
-  const data = await response.json();
-
-  if (!response.ok || !data.success) {
-    throw new Error(data.message || 'Gemini xatosi');
-  }
-
-  return data.answer;
-}
-
-
-document.getElementById('ai-send')?.addEventListener('click', async () => {
-  const question = document.getElementById('ai-question');
-  const answer = document.getElementById('ai-answer');
-  const button = document.getElementById('ai-send');
-
-  const message = question.value.trim();
-
-  if (!message) {
-    answer.textContent = 'Avval savolingizni yozing.';
-    return;
-  }
-
-  button.disabled = true;
-  button.textContent = 'Gemini o‘ylayapti...';
-  answer.textContent = 'Javob tayyorlanmoqda...';
-
-  try {
-    answer.textContent = await askGemini(message);
-  } catch (error) {
-    answer.textContent = 'Xatolik: ' + error.message;
-  } finally {
-    button.disabled = false;
-    button.textContent = 'Gemini’dan so‘rash';
-  }
+  $("sitePreview").srcdoc = generatedHTML;
 });
 
+$("backHome").addEventListener("click", () => {
+  $("resultPage").style.display = "none";
+  $("homePage").style.display = "block";
+});
+
+$("reloadPreview").addEventListener("click", () => {
+  $("sitePreview").srcdoc = generatedHTML;
+});
