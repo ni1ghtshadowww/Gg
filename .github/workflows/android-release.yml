@@ -1,0 +1,54 @@
+name: AstraUI Android APK
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Repository yuklash
+        uses: actions/checkout@v4
+
+      - name: Node.js sozlash
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Java sozlash
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Paketlarni o'rnatish
+        run: npm install
+
+      - name: Android loyihasini yaratish
+        run: |
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
+
+      - name: Android bilan sinxronlash
+        run: npx cap sync android
+
+      - name: APK yig'ish
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: APK faylini Release ga joylash
+        uses: softprops/action-gh-release@v2
+        with:
+          files: android/app/build/outputs/apk/debug/app-debug.apk
+          name: AstraUI ${{ github.ref_name }}
+          generate_release_notes: true
+          
